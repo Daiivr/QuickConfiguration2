@@ -1,3 +1,6 @@
+import { ModProfileCatalog } from "@/commands/bindings";
+import { useProfilesStore } from "@/stores/profiles";
+import { useMemo, useState } from "react";
 import { FlexRow } from "@/components/common";
 import { useModsStore } from "@/stores/mods";
 import { css } from "@emotion/react";
@@ -17,21 +20,49 @@ import ToolRow from "./ToolRow";
 const showDetailsAtom = atom(true);
 
 export default function ModOrderTab() {
+  const game = useProfilesStore((s) => s.getSelectedProfile());
+  return <ModOrderContent key={JSON.stringify([game?.key, game?.modsPath])} />;
+}
+
+function ModOrderContent() {
+  const [catalog, setCatalog] = useState<ModProfileCatalog | null>();
+  const [showLibrary, setShowLibrary] = useState(false);
+  const active = catalog?.profiles.find((p) => p.id === catalog.active);
   const { t } = useTranslation();
 
   const mods = useModsStore((store) => store.mods);
-  const selectedModIndex = useModsStore((store) => store.getSelectedModIndex());
+  const profileMods = useMemo(
+    () =>
+      active ? mods.filter((m) => Object.hasOwn(active.selected, m.key)) : mods,
+    [active, mods],
+  );
+  const shown = active && !showLibrary ? profileMods : mods;
+  const selectedKey = useModsStore((s) => s.selectedModKey);
+  const hasSelection =
+    !!selectedKey && shown.some((m) => m.key === selectedKey);
   const [showDetails, setShowDetails] = useAtom(showDetailsAtom);
 
   useModOrderModals();
 
   return (
     <>
-      <ModProfiles />
+      <ModProfiles
+        catalog={catalog}
+        setCatalog={setCatalog}
+        onActivate={() => setShowLibrary(false)}
+      />
       <ToolRow />
       <FlexRow grow css={css`min-height: 0;`}>
-        <ModTable />
-        {mods[selectedModIndex] && (
+        <ModTable
+          mods={shown}
+          loading={catalog === undefined}
+          profileName={active?.name}
+          profileCount={profileMods.length}
+          libraryCount={mods.length}
+          showLibrary={showLibrary}
+          setShowLibrary={setShowLibrary}
+        />
+        {hasSelection && (
           <Button
             onClick={() => setShowDetails((value) => !value)}
             title={
@@ -54,9 +85,9 @@ export default function ModOrderTab() {
             )}
           </Button>
         )}
-        {showDetails && mods[selectedModIndex] && <ModDetails />}
+        {showDetails && hasSelection && <ModDetails />}
       </FlexRow>
-      <StatusRow />
+      <StatusRow mods={shown} profileView={!!active && !showLibrary} />
     </>
   );
 }

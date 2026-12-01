@@ -563,6 +563,18 @@
     "resetToDefault": "Reset to default"
   },
   "modProfiles": {
+    "profileMods": "Profile mods",
+    "allMods": "All mods",
+    "activeLabel": "Active",
+    "editedLabel": "Modified",
+    "reapply": "Reapply",
+    "view": "Mod list view",
+    "members_one": "{{count}} mod in profile",
+    "members_other": "{{count}} mods in profile",
+    "deploymentOn": "Mods on",
+    "noMatches": "No matching mods",
+    "emptyView": "No mods in this view",
+    "toggleVisible": "Toggle all visible mods",
     "title": "Mod profile",
     "empty": "No saved profiles",
     "activate": "Activate",

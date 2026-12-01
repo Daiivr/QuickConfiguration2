@@ -1,8 +1,14 @@
-import { commands, ModProfileCatalog, Profile } from "@/commands/bindings";
+import {
+  commands,
+  ManagedMod,
+  ModProfileCatalog,
+  Profile,
+} from "@/commands/bindings";
 import { confirmModal } from "@/hooks/useModal";
 import { updateModsStore } from "@/stores/mods";
 import { useResourceListStore } from "@/stores/resourceList";
-import ModProfiles from "@/views/mods/tabs/modOrder/ModProfiles";
+import ModOrderTab from "@/views/mods/tabs/modOrder/ModOrderTab";
+import { mergeModOrder } from "@/views/mods/tabs/modOrder/mergeModOrder";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
@@ -19,12 +25,35 @@ const game: Profile = {
   gameEdition: "Steam",
   launchOption: "OpenURL",
 };
+const library: ManagedMod[] = ["Alpha", "Bravo", "Charlie"].map((title, i) => ({
+  key: title,
+  title,
+  enabled: i !== 1,
+  options: { rootFolder: "Data" },
+  folderName: title,
+  version: "",
+  url: "",
+  notes: "",
+}));
+const setMods = vi.fn();
+const stubStore = {
+  mods: library,
+  state: [],
+  enabled: true,
+  setMods,
+  isDeploymentNecessary: () => false,
+};
 const catalog: ModProfileCatalog = {
   version: 1,
   active: "a",
   profiles: [
-    { id: "a", name: "Gameplay", enabled: true, selected: {} },
-    { id: "b", name: "Graphics", enabled: true, selected: {} },
+    {
+      id: "a",
+      name: "Gameplay",
+      enabled: true,
+      selected: { Alpha: "Alpha", Charlie: "Charlie" },
+    },
+    { id: "b", name: "Graphics", enabled: true, selected: { Bravo: "Bravo" } },
   ],
 };
 vi.mock("@/commands/bindings", () => ({
@@ -32,16 +61,15 @@ vi.mock("@/commands/bindings", () => ({
 }));
 vi.mock("@/stores/profiles", () => ({ useProfilesStore: () => game }));
 vi.mock("@/stores/mods", () => ({
-  useModsStore: (
-    selector: (data: { mods: never[]; enabled: boolean }) => unknown,
-  ) => selector({ mods: [], enabled: true }),
+  useModsStore: (selector: (data: typeof stubStore) => unknown) =>
+    selector(stubStore),
   updateModsStore: vi.fn(),
   modsStoreSync: { flushSave: vi.fn(), getSaveState: () => ({ error: null }) },
 }));
 vi.mock("@/stores/settings", () => ({
-  useSettingsStore: {
+  useSettingsStore: Object.assign(() => false, {
     getState: () => ({ modManager: {}, bypassIniReadonly: true }),
-  },
+  }),
 }));
 vi.mock("@/stores/resourceList", () => {
   const setResources = vi.fn();
@@ -65,6 +93,17 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("@/views/mods/tabs/modOrder/modals/useModOrderModals", () => ({
+  default: () => undefined,
+}));
+vi.mock("@/views/mods/tabs/modOrder/ToolRow", () => ({ default: () => null }));
+vi.mock("@/views/mods/tabs/modOrder/ModDetails", () => ({
+  default: () => null,
+}));
+vi.mock("@/hooks/nexusmods/useModinfos", () => ({
+  default: () => ({ modinfos: new Map(), modfiles: new Map() }),
+}));
+vi.mock("@/hooks/useDragAndDrop", () => ({ useDragAndDrop: vi.fn() }));
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(commands.editModProfiles).mockResolvedValue(catalog);
@@ -75,15 +114,17 @@ it("updates the active label and both live stores only after deployment succeeds
   vi.mocked(commands.activateModProfile)
     .mockRejectedValueOnce(new Error("Missing mod"))
     .mockResolvedValueOnce([{ ...catalog, active: "b" }, managed, ["v.ba2"]]);
-  render(<ModProfiles />);
-  await screen.findByText("modProfiles.active Gameplay");
+  render(<ModOrderTab />);
+  await screen.findByText("Alpha");
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "b" } });
   fireEvent.click(screen.getByText("modProfiles.activate"));
   await screen.findByText("Missing mod");
   expect(screen.getByRole("status")).toHaveTextContent("Gameplay");
+  expect(screen.queryByText("Bravo")).toBeNull();
   expect(updateModsStore).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("modProfiles.activate"));
-  await screen.findByText("modProfiles.active Graphics");
+  await screen.findByText("Bravo");
+  expect(screen.queryByText("Alpha")).toBeNull();
   expect(updateModsStore).toHaveBeenCalledWith({
     type: "updated-all",
     message: managed,
@@ -95,11 +136,40 @@ it("updates the active label and both live stores only after deployment succeeds
 
 it("cancelling deletion keeps the selected profile", async () => {
   vi.mocked(confirmModal).mockResolvedValue(false);
-  render(<ModProfiles />);
-  await screen.findByText("modProfiles.active Gameplay");
+  render(<ModOrderTab />);
+  await screen.findByText("Alpha");
   fireEvent.click(screen.getByText("modProfiles.manage"));
   fireEvent.click(await screen.findByText("modProfiles.delete"));
   await waitFor(() => expect(confirmModal).toHaveBeenCalledTimes(1));
   expect(commands.editModProfiles).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("combobox")).toHaveValue("a");
+});
+
+it("defaults to saved members, scopes bulk changes and can browse the full library", async () => {
+  render(<ModOrderTab />);
+  await screen.findByText("Alpha");
+  expect(screen.getByText("Charlie")).toBeVisible();
+  expect(screen.queryByText("Bravo")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "modProfiles.toggleVisible" }),
+  );
+  const update = setMods.mock.calls[0][0];
+  const allEnabled = library.map((m) => ({ ...m, enabled: true }));
+  expect(update(allEnabled).map((m: ManagedMod) => m.enabled)).toEqual([
+    false,
+    true,
+    false,
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: /modProfiles.allMods/ }));
+  expect(screen.getByText("Bravo")).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: /modProfiles.profileMods/ }),
+  );
+  expect(screen.queryByText("Bravo")).toBeNull();
+});
+
+it("keeps hidden mods in their load-order positions when visible rows move", () => {
+  const [a, b, c] = library;
+  expect(mergeModOrder(library, [a, c], [c, a])).toEqual([c, b, a]);
+  expect(mergeModOrder(library, [a, c], [a, a])).toBe(library);
 });

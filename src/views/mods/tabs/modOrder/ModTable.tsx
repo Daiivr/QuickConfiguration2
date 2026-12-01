@@ -4,6 +4,7 @@ import {
   NexusModsModFileInfo,
   NexusModsModInfo,
 } from "@/commands/bindings";
+import { mergeModOrder } from "./mergeModOrder";
 import { Entry, FlexCol, FlexRow } from "@/components/common";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { useDragAndDrop } from "@/hooks/useDragAndDrop";
@@ -27,7 +28,15 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import classNames from "classnames";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type SetStateAction,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Button,
   Form,
@@ -37,6 +46,24 @@ import {
   Tooltip,
 } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
+
+const scopeButton = css`
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: .82rem;
+  font-weight: 600;
+  &[aria-pressed="true"] {
+    color: var(--bs-emphasis-color);
+    background: var(--bs-tertiary-bg);
+    border-color: var(--bs-border-color);
+    box-shadow: inset 0 -2px var(--bs-primary);
+  }
+  &:hover { color: var(--bs-emphasis-color); }
+  span { margin-inline-start: 3px; font-variant-numeric: tabular-nums; opacity: .75; }
+`;
 
 const ModTableRow = memo(function ModTableRow(props: {
   mod: ManagedMod;
@@ -276,27 +303,34 @@ const ModTableRow = memo(function ModTableRow(props: {
   );
 });
 
-export default function ModTable() {
+export default function ModTable({
+  mods,
+  loading,
+  profileName,
+  profileCount,
+  libraryCount,
+  showLibrary,
+  setShowLibrary,
+}: {
+  mods: ManagedMod[];
+  loading: boolean;
+  profileName: string | undefined;
+  profileCount: number;
+  libraryCount: number;
+  showLibrary: boolean;
+  setShowLibrary: (value: boolean) => void;
+}) {
   const { t } = useTranslation();
 
-  const mods = useModsStore((store) => store.mods);
   const modStates = useModsStore((store) => store.state);
   const setMods = useModsStore((store) => store.setMods);
   const enableMod = useModsStore((store) => store.enableMod);
   const disableMod = useModsStore((store) => store.disableMod);
-  const disableAllMods = useModsStore((store) => store.disableAllMods);
-  const moveModUp = useModsStore((store) => store.moveModUp);
-  const moveModDown = useModsStore((store) => store.moveModDown);
   const selectedModKey = useModsStore((store) => store.selectedModKey);
   const selectModByKey = useModsStore((store) => store.selectModByKey);
 
   const showNexusModsTitle = useSettingsStore(
     (store) => store.modManager.showNexusModsTitle,
-  );
-
-  const enabledModCount = useMemo(
-    () => mods?.filter((mod) => mod.enabled)?.length || 0,
-    [mods],
   );
 
   const { modinfos, modfiles } = useModinfos();
@@ -314,11 +348,19 @@ export default function ModTable() {
     [mods, filter],
   );
 
-  // Drag and drop:
+  const enabledCount = filteredMods.filter((m) => m.enabled).length;
+
   const dndParentRef = useRef<HTMLTableSectionElement | null>(null);
-  useDragAndDrop(mods, setMods, dndParentRef, {
+  const reorder = useCallback(
+    (update: SetStateAction<ManagedMod[]>) => {
+      const ordered = typeof update === "function" ? update(mods) : update;
+      setMods((all) => mergeModOrder(all, mods, ordered));
+    },
+    [mods, setMods],
+  );
+  useDragAndDrop(filteredMods, reorder, dndParentRef, {
     dragHandle: ".drag-handle",
-    disabled: !!filter,
+    disabled: !!filter || loading,
   });
 
   const [focusedModKey, setFocusedModKey] = useState<string | undefined>();
@@ -374,23 +416,20 @@ export default function ModTable() {
   );
 
   const moveRow = (mod: ManagedMod, offset: number) => {
-    if (offset < 0) {
-      const newIndex = moveModUp(mod.key);
-      setAnnouncement(
-        t("mods.modOrderTab.table.aria.modMovedUp", {
-          title: mod.title,
-          position: newIndex + 1,
-        }),
-      );
-    } else {
-      const newIndex = moveModDown(mod.key);
-      setAnnouncement(
-        t("mods.modOrderTab.table.aria.modMovedDown", {
-          title: mod.title,
-          position: newIndex + 1,
-        }),
-      );
-    }
+    const oldIndex = mods.findIndex((m) => m.key === mod.key);
+    const newIndex = oldIndex + offset;
+    if (newIndex < 0 || newIndex >= mods.length) return;
+    const next = [...mods];
+    [next[oldIndex], next[newIndex]] = [next[newIndex], next[oldIndex]];
+    reorder(next);
+    setAnnouncement(
+      t(
+        offset < 0
+          ? "mods.modOrderTab.table.aria.modMovedUp"
+          : "mods.modOrderTab.table.aria.modMovedDown",
+        { title: mod.title, position: newIndex + 1 },
+      ),
+    );
     setPendingFocusModKey(mod.key);
   };
 
@@ -464,6 +503,26 @@ export default function ModTable() {
 
   return (
     <FlexCol grow css={css`overflow-x: auto;`}>
+      {profileName && (
+        <div
+          className="d-flex align-items-center gap-1 px-2 pt-2"
+          role="group"
+          aria-label={t("modProfiles.view")}
+        >
+          {([false, true] as const).map((library) => (
+            <button
+              type="button"
+              key={String(library)}
+              css={scopeButton}
+              aria-pressed={showLibrary === library}
+              onClick={() => setShowLibrary(library)}
+            >
+              {t(library ? "modProfiles.allMods" : "modProfiles.profileMods")}{" "}
+              <span>{library ? libraryCount : profileCount}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <FlexRow
         fullWidth
         center
@@ -545,15 +604,27 @@ export default function ModTable() {
             <th></th>
             <th>
               <Form.Check
-                checked={enabledModCount > 0}
+                aria-label={t("modProfiles.toggleVisible")}
+                disabled={!filteredMods.length}
+                checked={
+                  filteredMods.length > 0 &&
+                  enabledCount === filteredMods.length
+                }
+                ref={(el) => {
+                  if (el)
+                    el.indeterminate =
+                      enabledCount > 0 && enabledCount < filteredMods.length;
+                }}
                 onChange={(ev) => {
-                  if (ev.target.checked) {
-                    for (const mod of filteredMods) {
-                      enableMod(mod.key);
-                    }
-                  } else {
-                    disableAllMods();
-                  }
+                  const enabled = ev.target.checked;
+                  const visibleKeys = new Set(filteredMods.map((m) => m.key));
+                  setMods((all) =>
+                    all.map((m) =>
+                      visibleKeys.has(m.key) && m.enabled !== enabled
+                        ? { ...m, enabled }
+                        : m,
+                    ),
+                  );
                 }}
               />
             </th>
@@ -598,6 +669,17 @@ export default function ModTable() {
           ))}
         </tbody>
       </Table>
+      {!filteredMods.length && (
+        <p className="text-center text-body-secondary small my-3">
+          {t(
+            loading
+              ? "common.loading"
+              : filter
+                ? "modProfiles.noMatches"
+                : "modProfiles.emptyView",
+          )}
+        </p>
+      )}
     </FlexCol>
   );
 }

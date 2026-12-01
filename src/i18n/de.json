@@ -563,6 +563,18 @@
     "resetToDefault": "Auf Standardeinstellung zurücksetzen"
   },
   "modProfiles": {
+    "profileMods": "Profil-Mods",
+    "allMods": "Alle Mods",
+    "activeLabel": "Aktiv",
+    "editedLabel": "Geändert",
+    "reapply": "Erneut anwenden",
+    "view": "Ansicht der Mod-Liste",
+    "members_one": "{{count}} Mod im Profil",
+    "members_other": "{{count}} Mods im Profil",
+    "deploymentOn": "Mods aktiv",
+    "noMatches": "Keine passenden Mods",
+    "emptyView": "Keine Mods in dieser Ansicht",
+    "toggleVisible": "Alle sichtbaren Mods umschalten",
     "title": "Mod-Profil",
     "empty": "Keine gespeicherten Profile",
     "activate": "Aktivieren",

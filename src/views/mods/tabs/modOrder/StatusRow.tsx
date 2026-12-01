@@ -1,3 +1,4 @@
+import type { ManagedMod } from "@/commands/bindings";
 import { useModsStore } from "@/stores/mods";
 import { css } from "@emotion/react";
 import {
@@ -10,9 +11,14 @@ import { useMemo } from "react";
 import { Badge } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 
-export default function StatusRow() {
+export default function StatusRow({
+  mods,
+  profileView,
+}: {
+  mods: ManagedMod[];
+  profileView: boolean;
+}) {
   const { t } = useTranslation();
-  const mods = useModsStore((store) => store.mods);
   const deploymentNecessary = useModsStore((store) =>
     store.isDeploymentNecessary(),
   );
@@ -42,9 +48,14 @@ export default function StatusRow() {
         </Badge>
       )}
       <Badge bg="secondary">
-        {t("mods.modOrderTab.statusbar.modsInstalled", {
-          count: installedModCount,
-        })}
+        {t(
+          profileView
+            ? "modProfiles.members"
+            : "mods.modOrderTab.statusbar.modsInstalled",
+          {
+            count: installedModCount,
+          },
+        )}
       </Badge>
       <Badge bg="secondary">
         {t("mods.modOrderTab.statusbar.modsEnabled", {
@@ -55,7 +66,7 @@ export default function StatusRow() {
         <Badge bg="success">
           <FontAwesomeIcon icon={faCheck} />
           &nbsp;
-          {t("mods.modOrderTab.statusbar.modsEnabled")}
+          {t("modProfiles.deploymentOn")}
         </Badge>
       ) : (
         <Badge bg="danger">
