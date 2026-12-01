@@ -8,6 +8,7 @@ import { Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import useModOrderModals from "./modals/useModOrderModals";
 import ModDetails from "./ModDetails";
+import ModProfiles from "./ModProfiles";
 import ModTable from "./ModTable";
 import StatusRow from "./StatusRow";
 import ToolRow from "./ToolRow";
@@ -26,6 +27,7 @@ export default function ModOrderTab() {
 
   return (
     <>
+      <ModProfiles />
       <ToolRow />
       <FlexRow grow css={css`min-height: 0;`}>
         <ModTable />

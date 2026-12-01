@@ -562,6 +562,28 @@
     "setRecommendedResolution": "Empfohlene Auflösung verwenden",
     "resetToDefault": "Auf Standardeinstellung zurücksetzen"
   },
+  "modProfiles": {
+    "title": "Mod-Profil",
+    "empty": "Keine gespeicherten Profile",
+    "activate": "Aktivieren",
+    "manage": "Profile verwalten",
+    "create": "Profil erstellen",
+    "rename": "Profil umbenennen",
+    "duplicate": "Profil duplizieren",
+    "capture": "Aktuelle Auswahl speichern",
+    "delete": "Profil löschen",
+    "active": "Aktiv: {{name}}",
+    "modified": "Aktiv: {{name}} (Auswahl geändert)",
+    "noActive": "Kein aktives Profil",
+    "restorePrevious": "Vorherige Profilliste wiederherstellen",
+    "confirmRestore": "Die letzte gesicherte Profilliste wiederherstellen? Eine Kopie der aktuellen Datei bleibt erhalten.",
+    "switching": "Mod-Profil wird angewendet…",
+    "name": "Profilname",
+    "captureHint": "Speichert die aktuelle Mod-Auswahl und den globalen Aktivierungsstatus.",
+    "confirmDelete": "„{{name}}“ löschen? Deine installierten Mods bleiben erhalten.",
+    "confirmCapture": "Die gespeicherte Auswahl in „{{name}}“ durch die aktuelle Mod-Auswahl ersetzen?",
+    "recovered": "Die Konfiguration wurde nach einem unterbrochenen Profilwechsel wiederhergestellt."
+  },
   "mods": {
     "title": "Mods",
     "errors": {

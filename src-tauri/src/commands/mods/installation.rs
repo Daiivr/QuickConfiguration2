@@ -126,6 +126,7 @@ pub async fn mods_install_from_temp_folder(
 ) -> CommandResult<ModsStateUpdate> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         let (mod_details, result) = mods
             .install_from_temp_folder(&mods_path, mod_details, selected_relative_paths)
             .tap_err(|e| log::error!("Couldn't install mod from temp folder: {e}"))?;
@@ -166,6 +167,7 @@ pub async fn mods_install_from_existing_archives(
 ) -> CommandResult<ModsStateUpdate> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         mods.install_from_existing_archives(&game_path, &mods_path, r#mod, &archive_names)
             .tap_err(|e| log::error!("Couldn't install mod from temp folder: {e}"))?;
 

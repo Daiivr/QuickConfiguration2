@@ -50,6 +50,7 @@ pub async fn mods_load_metadata_or_default(mods_path: String) -> CommandResult<M
 pub async fn mods_save_metadata(mods_path: String, mods: ManagedMods) -> CommandResult<()> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         // If mods were migrated from v1, also generate a `managed.xml`, so users could potentially downgrade:
         if mods.migrated_from_v1.is_some() {
             let _ = mods::save_legacy_mods(&mods_path, &mods.clone().into()).tap_err(|err| {

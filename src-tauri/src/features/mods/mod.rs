@@ -16,6 +16,7 @@ pub mod installation;
 pub mod legacy;
 pub mod management;
 pub mod models;
+pub mod profiles;
 pub mod utils;
 
 /// Legacy pre v1.9.0 metadata file: "Fallout76\Mods\manifest.xml".

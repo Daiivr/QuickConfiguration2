@@ -562,6 +562,28 @@
     "setRecommendedResolution": "Set recommended resolution",
     "resetToDefault": "Reset to default"
   },
+  "modProfiles": {
+    "title": "Mod profile",
+    "empty": "No saved profiles",
+    "activate": "Activate",
+    "manage": "Manage profiles",
+    "create": "Create profile",
+    "rename": "Rename profile",
+    "duplicate": "Duplicate profile",
+    "capture": "Save current selection",
+    "delete": "Delete profile",
+    "active": "Active: {{name}}",
+    "modified": "Active: {{name}} (selection modified)",
+    "noActive": "No active profile",
+    "restorePrevious": "Restore previous profile catalog",
+    "confirmRestore": "Restore the last saved catalog? A copy of the current file will be kept.",
+    "switching": "Applying mod profile…",
+    "name": "Profile name",
+    "captureHint": "Saves the current mod checkboxes and the global enable switch.",
+    "confirmDelete": "Delete “{{name}}”? Your installed mods will stay in place.",
+    "confirmCapture": "Replace the saved selection in “{{name}}” with the current mod checkboxes?",
+    "recovered": "Restored the configuration from an interrupted profile switch."
+  },
   "mods": {
     "title": "Mods",
     "errors": {

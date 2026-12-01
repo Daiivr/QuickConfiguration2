@@ -15,6 +15,7 @@ export default function useIni(): [
 ] {
   const iniPath = useProfilesStore((store) => store.getIniPath());
   const iniPrefix = useProfilesStore((store) => store.getIniPrefix());
+  const modsPath = useProfilesStore((store) => store.getModsPath());
 
   // Do we have a valid path?
   const canLoadIni = !!iniPath && !!iniPrefix;
@@ -24,10 +25,22 @@ export default function useIni(): [
     promiseFn: async () => {
       if (!iniPath || !iniPrefix)
         throw new Error("iniPath and iniPrefix are required");
+      const game = useProfilesStore.getState().getSelectedProfile();
+      if (game?.modsPath && (await commands.recoverModProfile(game))) {
+        const { useToastsStore } = await import("@/stores/toasts");
+        const { t } = await import("i18next");
+        useToastsStore
+          .getState()
+          .addToast(
+            t("modProfiles.title"),
+            t("modProfiles.recovered"),
+            "warning",
+          );
+      }
       await commands.iniLoad(iniPath, iniPrefix);
       return null;
     },
-    watch: [iniPath, iniPrefix],
+    watch: [iniPath, iniPrefix, modsPath],
     enabled: canLoadIni,
   });
 

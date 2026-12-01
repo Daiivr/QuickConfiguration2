@@ -4,6 +4,7 @@ pub mod errors;
 pub mod fs;
 pub mod game;
 pub mod ini;
+pub mod mod_profiles;
 pub mod mods;
 pub mod nexusmods;
 pub mod nxm;

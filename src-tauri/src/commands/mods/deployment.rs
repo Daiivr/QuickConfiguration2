@@ -39,6 +39,7 @@ pub async fn mods_deploy(
 
     let emit_app = app.clone();
     let result = spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         mods::deployment::deploy_mods(
             &mut mods,
             &mut list,

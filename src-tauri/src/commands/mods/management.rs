@@ -22,6 +22,7 @@ pub async fn mods_rename_mod_folder(
 ) -> CommandResult<Option<ModsStateUpdate>> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         // Find the mod by key
         let Some(r#mod) = mods.mods.iter_mut().find(|m| m.key == mod_key) else {
             log::error!("Couldn't find mod with key {}", mod_key);
@@ -70,6 +71,7 @@ pub async fn mods_uninstall_mod(
 ) -> CommandResult<ModsStateUpdate> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
+        let _guard = mods::profiles::lock_library(&mods_path)?;
         mods.uninstall(&mods_path, &mod_key)
             .tap_err(|e| log::error!("Couldn't delete mod with key {mod_key}: {e}"))?;
         mods::save_mods(mods_path, &mods)

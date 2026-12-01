@@ -1,5 +1,7 @@
 ![Banner](./assets/banner.png)
 
+**Mod Profile Manager fork.** See the [profile guide](docs/mod-profiles.md) and [build instructions](BUILD.md). The original project’s download badges and in-app updater point to upstream releases.
+
 <h3 align="center">
   Change various game settings and install mods.
 </h3>
@@ -64,6 +66,8 @@ See the changelog for more: [CHANGELOG.md](https://github.com/FelisDiligens/Quic
 - See a preview of how the color will look in the game.
 
 ### Mod manager
+
+This fork adds named mod profiles. In **Mods → Mod order**, save the current selection or activate a saved profile to deploy it. See the [mod profile guide](docs/mod-profiles.md) for storage, backups, and recovery.
 
 - Install and manage mods.
 - Manage the resource list.

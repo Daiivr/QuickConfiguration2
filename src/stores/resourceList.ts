@@ -49,24 +49,17 @@ export const resourceListStoreSync = syncStore(
       const resources = get().resources;
       const iniKey = useSettingsStore.getState().modManager.resourceList;
       const bypassIniReadonly = useSettingsStore.getState().bypassIniReadonly;
-      const modsPath = useProfilesStore.getState().getModsPath();
-      const iniPath = useProfilesStore.getState().getIniPath();
-      const iniPrefix = useProfilesStore.getState().getIniPrefix();
+      const profile = useProfilesStore.getState().getSelectedProfile();
       console.log(`Queueing saving of resource list: ${resources}`);
       return async () => {
         console.log(`Saving resource list: ${resources}`);
-        if (!modsPath) throw new Error(t("mods.errors.unsetModsPath"));
-        if (!iniPath || !iniPrefix)
-          throw new Error(t("mods.errors.unsetIniPathOrIniPrefix"));
-
-        await Mods.resourceList.saveToIni(
-          resources,
-          "Custom",
-          "Archive",
+        if (!profile) throw new Error(t("mods.errors.unsetModsPath"));
+        await commands.saveModResourceList(
+          profile,
           iniKey,
+          resources,
+          bypassIniReadonly,
         );
-        await Mods.resourceList.saveToTextFile(resources, modsPath);
-        await commands.iniSave(iniPath, iniPrefix, bypassIniReadonly);
       };
     },
     watch: (store) => store.resources,

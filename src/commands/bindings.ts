@@ -271,6 +271,18 @@ async modsUninstallMod(mods: ManagedMods, modsPath: string, modKey: string) : Pr
 async modsDeploy(mods: ManagedMods, modSettings: ModManagerSettings, modsPath: string, gamePath: string, list: ResourceList) : Promise<[ModsStateUpdate, ResourceList]> {
     return await TAURI_INVOKE("mods_deploy", { mods, modSettings, modsPath, gamePath, list });
 },
+async editModProfiles(profile: Profile, change: ModProfileEdit) : Promise<ModProfileCatalog> {
+    return await TAURI_INVOKE("edit_mod_profiles", { profile, change });
+},
+async activateModProfile(profile: Profile, id: string, settings: ModManagerSettings, bypassReadonly: boolean) : Promise<[ModProfileCatalog, ManagedMods, ResourceList]> {
+    return await TAURI_INVOKE("activate_mod_profile", { profile, id, settings, bypassReadonly });
+},
+async recoverModProfile(profile: Profile) : Promise<boolean> {
+    return await TAURI_INVOKE("recover_mod_profile", { profile });
+},
+async saveModResourceList(profile: Profile, key: string, resources: ResourceList, bypassReadonly: boolean) : Promise<null> {
+    return await TAURI_INVOKE("save_mod_resource_list", { profile, key, resources, bypassReadonly });
+},
 /**
  * Renames a mod's folder inside of `mods_path`.
  * Returns `Some` with the updated mod if the folder was renamed successfully,
@@ -702,6 +714,9 @@ downloadPath: string;
  * Display NexusMods titles instead of mod names if available. User-preference.
  */
 showNexusModsTitle: boolean }
+export type ModProfile = { id: string; name: string; enabled: boolean; selected: { [key in string]: string } }
+export type ModProfileCatalog = { version: number; active: string | null; profiles: ModProfile[] }
+export type ModProfileEdit = { type: "list" } | { type: "restorePrevious" } | { type: "create"; name: string } | { type: "rename"; id: string; name: string } | { type: "duplicate"; id: string; name: string } | { type: "delete"; id: string } | { type: "capture"; id: string }
 /**
  * Progress updates emitted while deploying mods to the game folder.
  */
