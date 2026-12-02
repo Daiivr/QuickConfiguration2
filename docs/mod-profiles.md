@@ -20,6 +20,8 @@ In **Mods → Mod order**, select the mod and choose **Edit settings** in its de
 
 Save your edit while the game is open. Mods that support live reloading pick up the change on their own schedule. Keep **Mods → Settings → Keep config files** enabled to preserve edited game files across deployments. If another program edits the file while the editor is open, use **Reload from disk** before making a new edit.
 
+When a ZIP contains a BA2 and loose settings inside a single enclosing folder, the installer recognizes the mod layout and keeps those files together. Some older installations packed the settings inside a BA2 instead. For general-format version 1 BA2 archives deployed in `Data`, **Edit settings** can also find top-level settings by their filename inside the archive. Opening one creates a loose copy in `Data` if needed. An existing loose settings file takes precedence in the editor.
+
 ## Backups and recovery
 
 Close Fallout 76 before switching. The app checks the game installation and INI directory, validates deployment paths and profile data, and reads the archive setting from disk. It patches that setting in the custom INI and atomically replaces the file. UTF-8 comments, unrelated values, line endings and a leading byte-order mark are preserved. Ambiguous duplicate archive settings, malformed input and unsupported encodings produce an error. A missing custom INI can be created in a validated configuration directory.

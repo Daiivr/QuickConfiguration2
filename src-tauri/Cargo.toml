@@ -34,6 +34,7 @@ anyhow = "1.0.104"
 chrono = { version = "0.4.45", features = ["serde"] }
 dirs = "7.0.0"
 duplicate = "2.0.1"
+flate2 = "1"
 futures-util = { version = "0.3.34", features = ["sink"] }
 image = "0.25.10"
 itertools = "0.15.0"

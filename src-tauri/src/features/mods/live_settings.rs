@@ -1,3 +1,5 @@
+mod packed;
+
 use super::{
     deployment::CONFIG_FILE_EXTENSIONS,
     load_mods,
@@ -8,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs::{self, File, OpenOptions},
     io::{Read, Seek, Write},
     path::{Path, PathBuf},
@@ -46,6 +48,11 @@ fn staged_settings(dir: &Path, root: &Path, files: &mut BTreeSet<PathBuf>) -> Re
         }
         if meta.is_dir() {
             staged_settings(&path, root, files)?;
+        } else if meta.is_file() && extension(&path) == "ba2" {
+            let parent = dir.strip_prefix(root)?;
+            for (name, _) in packed_settings(&path) {
+                files.insert(parent.join(name));
+            }
         } else if meta.is_file() && is_config(&path) {
             files.insert(path.strip_prefix(root)?.to_owned());
         }
@@ -53,9 +60,19 @@ fn staged_settings(dir: &Path, root: &Path, files: &mut BTreeSet<PathBuf>) -> Re
     Ok(())
 }
 
-fn deployed_settings(game: &Path, state: &ModInstallationState) -> Result<BTreeSet<PathBuf>> {
+fn packed_settings(path: &Path) -> Vec<(String, packed::PackedSetting)> {
+    packed::settings(path).unwrap_or_else(|error| {
+        log::warn!("Could not inspect settings in {}: {error}", path.display());
+        Vec::new()
+    })
+}
+
+fn deployed_settings(
+    game: &Path,
+    state: &ModInstallationState,
+) -> Result<BTreeMap<PathBuf, Option<packed::PackedSetting>>> {
     let root = relative(Path::new(&state.root_folder))?;
-    let mut files = BTreeSet::new();
+    let mut files = BTreeMap::new();
     let mut archive_dirs: HashMap<PathBuf, HashSet<String>> = HashMap::new();
     for name in &state.files {
         let rel = root.join(relative(Path::new(name))?);
@@ -66,10 +83,18 @@ fn deployed_settings(game: &Path, state: &ModInstallationState) -> Result<BTreeS
             continue;
         }
         if is_config(&rel) {
-            files.insert(rel);
+            files.entry(rel).or_insert(None);
         } else if let (Some(parent), Some(stem)) =
             (rel.parent(), rel.file_stem().and_then(|v| v.to_str()))
         {
+            if parent
+                .to_str()
+                .is_some_and(|s| s.eq_ignore_ascii_case("Data"))
+            {
+                for (name, entry) in packed_settings(&game.join(&rel)) {
+                    files.insert(parent.join(name), Some(entry));
+                }
+            }
             let stems = archive_dirs.entry(parent.to_owned()).or_default();
             stems.insert(stem.to_ascii_lowercase());
             stems.insert(format!("{}config", stem.to_ascii_lowercase()));
@@ -86,7 +111,7 @@ fn deployed_settings(game: &Path, state: &ModInstallationState) -> Result<BTreeS
                     .is_some_and(|s| stems.contains(&s.to_ascii_lowercase()))
                 && entry.path().is_file()
             {
-                files.insert(name);
+                files.entry(name).or_insert(None);
             }
         }
     }
@@ -98,7 +123,7 @@ pub fn list(game: &Path, library: &Path, key: &str) -> Result<ModSettingsFiles> 
     let item = mods.get_mod(key).context("Mod is no longer installed")?;
     let state = mods.get_mod_state(key);
     let files = if let Some(state) = state {
-        deployed_settings(game, state)?
+        deployed_settings(game, state)?.into_keys().collect()
     } else {
         let dir = checked(library, Path::new(&item.folder_name), false)?;
         let mut files = BTreeSet::new();
@@ -154,11 +179,17 @@ pub fn edit(
         .get_mod_state(key)
         .context("Deploy the mod before editing live settings")?;
     let rel = relative(Path::new(name))?;
-    ensure!(
-        deployed_settings(game, state)?.contains(&rel),
-        "Settings file is no longer deployed"
-    );
-    let path = checked(game, &rel, true)?.canonicalize()?;
+    let packed = deployed_settings(game, state)?
+        .remove(&rel)
+        .context("Settings file is no longer deployed")?;
+    let live = checked(game, &rel, true)?;
+    if update.is_none()
+        && !live.try_exists()?
+        && let Some(entry) = packed
+    {
+        entry.create_loose(&live)?;
+    }
+    let path = live.canonicalize()?;
     let item = mods.get_mod(key).context("Mod is no longer installed")?;
     let source = checked(library, Path::new(&item.folder_name), false)?;
     ensure!(
@@ -214,6 +245,87 @@ mod tests {
         models::json::{ManagedMod, ManagedMods},
         save_mods,
     };
+
+    #[test]
+    fn zip_install_keeps_loose_settings_and_recovers_packed_defaults_on_demand() -> Result<()> {
+        use crate::features::{
+            mods::{
+                deployment::{DeployModsOptions, deploy_mods},
+                get_mods_temp_path,
+                installation::{
+                    create_temp_folder_from_file_or_archive, detect_root_folder,
+                    uncheck_unneeded_entries,
+                },
+            },
+            resourcelists::ResourceList,
+            stores::settings::models::{ModCopyMethod, ResourceInsertionPosition},
+        };
+        let temp = tempfile::tempdir()?;
+        let game = temp.path().join("game");
+        let library = game.join("Mods");
+        let zip = temp.path().join("package.ZIP");
+        fs::copy("tests/fixtures/wrapped-mod-settings.zip", &zip)?;
+        let paths =
+            uncheck_unneeded_entries(create_temp_folder_from_file_or_archive(&library, &zip)?);
+        assert_eq!(paths.len(), 2);
+        let root_folder = detect_root_folder(get_mods_temp_path(&library))?;
+        assert_eq!(root_folder, ".");
+        let mut mods = ManagedMods::default();
+        let item = ManagedMod {
+            key: "hud".into(),
+            folder_name: "HUD".into(),
+            enabled: true,
+            options: crate::features::mods::models::json::ModInstallationOptions { root_folder },
+            ..Default::default()
+        };
+        mods.install_from_temp_folder(&library, item, paths)?;
+        save_mods(&library, &mods)?;
+        assert_eq!(list(&game, &library, "hud")?.files.len(), 2);
+        let mut resources = ResourceList::default();
+        deploy_mods(
+            &mut mods,
+            &mut resources,
+            &library,
+            &game,
+            DeployModsOptions {
+                copy_method: ModCopyMethod::Copy,
+                resource_insertion_position: ResourceInsertionPosition::Append,
+                keep_config_files: true,
+                compare_files: true,
+            },
+            &|_| {},
+        )?;
+        save_mods(&library, &mods)?;
+        assert_eq!(resources.resources, ["Renamed.ba2"]);
+        let found = list(&game, &library, "hud")?;
+        assert!(found.deployed);
+        assert_eq!(found.files.len(), 2);
+        assert_eq!(
+            edit(&game, &library, "hud", "Data/Options.json", None)?,
+            r#"{"x":1}"#
+        );
+        let path = game.join("Data/Legacy.json");
+        assert!(!path.exists());
+        let orig = edit(&game, &library, "hud", "Data/Legacy.json", None)?;
+        assert_eq!(orig, r#"{"x":2}"#);
+        assert_eq!(fs::read_to_string(&path)?, orig);
+        edit(
+            &game,
+            &library,
+            "hud",
+            "Data/Legacy.json",
+            Some(ModSettingsEdit {
+                original: orig,
+                contents: r#"{"x":3}"#.into(),
+            }),
+        )?;
+        assert_eq!(
+            edit(&game, &library, "hud", "Data/Legacy.json", None)?,
+            r#"{"x":3}"#
+        );
+        assert!(!game.join("outside.json").exists());
+        Ok(())
+    }
 
     #[test]
     fn fresh_install_keeps_live_changes_across_redeployment() -> Result<()> {

@@ -1,7 +1,7 @@
 //! All actions that deal with installing and importing mods.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::features::mods;
 use crate::features::mods::errors::{ModActionError, ModActionResult};
@@ -177,7 +177,7 @@ pub fn create_temp_folder_from_file_or_archive<P: AsRef<Path>>(
         .as_ref()
         .extension()
         .map(|ext| ext.to_string_lossy())
-        && sevenzip::SUPPORTED_ARCHIVE_EXTENSIONS.contains(&extension.as_ref())
+        && sevenzip::SUPPORTED_ARCHIVE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
     {
         return create_temp_folder_from_archive(mods_path, file_path);
     }
@@ -247,19 +247,73 @@ pub fn create_temp_folder_from_archive<P: AsRef<Path>>(
         ));
     }
 
-    let temp_path = mods::get_mods_temp_path(mods_path);
+    prepare_package(mods_path.as_ref(), |payload| {
+        sevenzip::extract_archive(file_path.as_ref(), payload)?;
+        Ok(())
+    })
+}
 
-    // Create temporary directory:
-    if fs::exists(&temp_path)? {
-        fs::remove_dir_all(&temp_path)?;
+fn has_archive(dir: &Path) -> std::io::Result<bool> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file()
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("ba2"))
+        {
+            return Ok(true);
+        }
     }
-    fs::create_dir_all(&temp_path)?;
+    Ok(false)
+}
 
-    // Extract the archive:
-    sevenzip::extract_archive(file_path.as_ref(), &temp_path)?;
+fn package_root(payload: &Path) -> std::io::Result<PathBuf> {
+    let mut dir = payload.to_owned();
+    loop {
+        if has_archive(&dir)? {
+            return Ok(dir);
+        }
+        let entries = fs::read_dir(&dir)?.collect::<std::io::Result<Vec<_>>>()?;
+        for entry in &entries {
+            if entry.file_type()?.is_dir()
+                && entry.file_name().eq_ignore_ascii_case("data")
+                && has_archive(&entry.path())?
+            {
+                return Ok(dir);
+            }
+        }
+        let [child] = entries.as_slice() else {
+            break;
+        };
+        if !child.file_type()?.is_dir() {
+            break;
+        }
+        let name = child.file_name().to_string_lossy().to_ascii_lowercase();
+        if name == "data" || RESOURCE_FOLDERS.contains(&name.as_str()) {
+            break;
+        }
+        dir = child.path();
+    }
+    Ok(payload.to_owned())
+}
 
-    // Returns folder contents:
-    DirEntry::folder_contents(temp_path)
+fn prepare_package(
+    library: &Path,
+    populate: impl FnOnce(&Path) -> ModActionResult<()>,
+) -> ModActionResult<Vec<DirEntry>> {
+    fs::create_dir_all(library)?;
+    let scratch = tempfile::tempdir_in(library)?;
+    let payload = scratch.path().join("payload");
+    fs::create_dir(&payload)?;
+    populate(&payload)?;
+    let root = package_root(&payload)?;
+    let temp = mods::get_mods_temp_path(library);
+    if temp.try_exists()? {
+        fs::remove_dir_all(&temp)?;
+    }
+    fs::rename(root, &temp)?;
+    DirEntry::folder_contents(temp)
 }
 
 /// Copies contents of folder to temporary folder. Returns folder contents.
@@ -274,19 +328,10 @@ pub fn create_temp_folder_from_folder_contents<P: AsRef<Path>>(
         ));
     }
 
-    let temp_path = mods::get_mods_temp_path(mods_path);
-
-    // Create temporary directory:
-    if fs::exists(&temp_path)? {
-        fs::remove_dir_all(&temp_path)?;
-    }
-    fs::create_dir_all(&temp_path)?;
-
-    // Copy the folder contents:
-    fs_util::copy_dir_all(folder_path.as_ref(), &temp_path, fs_util::CopyMethod::Copy)?;
-
-    // Returns folder contents:
-    DirEntry::folder_contents(temp_path)
+    prepare_package(mods_path.as_ref(), |payload| {
+        fs_util::copy_dir_all(folder_path.as_ref(), payload, fs_util::CopyMethod::Copy)?;
+        Ok(())
+    })
 }
 
 /// Deletes the temporary folder. If the folder doesn't exist, returns `Ok(())`.
