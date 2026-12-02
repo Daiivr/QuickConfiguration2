@@ -3,16 +3,16 @@ import { commandErrorToString, isAnyError } from "@/commands/errors";
 import { useAsync } from "@/hooks/async";
 import { confirmModal } from "@/hooks/useModal";
 import { useProfilesStore } from "@/stores/profiles";
+import { css } from "@emotion/react";
 import { faPenToSquare } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { Alert, Button, Form, Modal } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
+import { formatSettingsFile } from "./formatSettingsFile";
 
 const describe = (e: unknown) =>
   isAnyError(e) ? commandErrorToString(e) : String(e);
-const editorText = (s: string) =>
-  s.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 
 function Editor({
   profile,
@@ -28,18 +28,22 @@ function Editor({
   const { t } = useTranslation();
   const label = (key: string) => t("mods.modOrderTab.detailsPane." + key);
   const [file, setFile] = useState(files[0]);
-  const [original, setOriginal] = useState("");
+  const [document, setDocument] = useState(() => formatSettingsFile(file, ""));
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const dirty = draft !== editorText(original);
+  const dirty = draft !== document.text;
+  function showFile(value: string) {
+    const next = formatSettingsFile(file, value);
+    setDocument(next);
+    setDraft(next.text);
+  }
   const read = useAsync<string>({
     promiseFn: () => commands.modsEditSettings(profile, modKey, file, null),
     watch: [profile, modKey, file],
     onResolved: (value) => {
-      setOriginal(value);
-      setDraft(editorText(value));
+      showFile(value);
       setError("");
       setSaved(false);
     },
@@ -58,20 +62,12 @@ function Editor({
     setSaving(true);
     setError("");
     try {
-      const newline =
-        original.includes("\r\n") &&
-        !original.replaceAll("\r\n", "").includes("\n")
-          ? "\r\n"
-          : "\n";
-      const contents =
-        (original.startsWith("\uFEFF") ? "\uFEFF" : "") +
-        draft.replaceAll("\n", newline);
+      const contents = document.serialize(draft);
       const value = await commands.modsEditSettings(profile, modKey, file, {
-        original,
+        original: document.original,
         contents,
       });
-      setOriginal(value);
-      setDraft(editorText(value));
+      showFile(value);
       setSaved(true);
     } catch (e) {
       setError(describe(e));
@@ -83,8 +79,32 @@ function Editor({
     <Modal
       show
       onHide={() => void close()}
-      size="lg"
       centered
+      css={css`
+        .modal-dialog {
+          width: calc(100% - 1.5rem);
+          max-width: 92rem;
+          margin: .75rem auto;
+          min-height: calc(100% - 1.5rem);
+        }
+        .modal-content {
+          height: min(90dvh, 64rem);
+        }
+        .modal-body {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          overflow: auto;
+        }
+        textarea {
+          flex: 1 0 5rem;
+          min-height: 0;
+          resize: none;
+          tab-size: 4;
+          white-space: pre;
+          overflow: auto;
+        }
+      `}
       aria-labelledby="live-settings-title"
     >
       <Modal.Header closeButton={!pending}>
@@ -125,7 +145,7 @@ function Editor({
         <Form.Control
           as="textarea"
           id="live-settings-content"
-          rows={15}
+          wrap="off"
           spellCheck={false}
           className="font-monospace"
           disabled={pending || !!read.error}
