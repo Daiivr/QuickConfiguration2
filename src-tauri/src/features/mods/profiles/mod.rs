@@ -1,5 +1,5 @@
 pub mod catalog;
-mod files;
+pub(super) mod files;
 mod ini;
 mod journal;
 mod process;

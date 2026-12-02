@@ -14,6 +14,7 @@ pub mod deployment;
 pub mod errors;
 pub mod installation;
 pub mod legacy;
+pub mod live_settings;
 pub mod management;
 pub mod models;
 pub mod profiles;

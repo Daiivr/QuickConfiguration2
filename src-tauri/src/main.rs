@@ -20,6 +20,8 @@ fn main() {
         .commands(collect_commands![
             commands::is_debug,
             commands::is_prerelease,
+            commands::mods::mods_list_settings,
+            commands::mods::mods_edit_settings,
             commands::open::open_special_path,
             commands::open::open_path_in_file_explorer,
             commands::open::open_log_file,

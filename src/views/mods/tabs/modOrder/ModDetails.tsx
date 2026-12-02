@@ -7,6 +7,7 @@ import {
 } from "@/commands/bindings";
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
+import ModSettingsEditor from "./ModSettingsEditor";
 import { Entry, FlexCol, FlexRow } from "@/components/common";
 import { useLazyAsync } from "@/hooks/async";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
@@ -312,6 +313,7 @@ function Options(props: {
         padding: 8px;
       `}
     >
+      <ModSettingsEditor modKey={props.mod.key} state={props.state} />
       <Card>
         <CardHeader>
           {t("mods.modOrderTab.detailsPane.detailsGroup")}
@@ -578,7 +580,6 @@ function Options(props: {
 export default function ModDetails() {
   const mods = useModsStore((store) => store.mods);
   const setMod = useModsStore((store) => store.setMod);
-  const getModState = useModsStore((store) => store.getModState);
   const selectedModIndex = useModsStore((store) => store.getSelectedModIndex());
   const enableMod = useModsStore((store) => store.enableMod);
   const disableMod = useModsStore((store) => store.disableMod);
@@ -588,7 +589,7 @@ export default function ModDetails() {
   const { modinfos, modfiles } = useModinfos();
 
   const mod = mods[selectedModIndex];
-  const state = useMemo(() => getModState(mod.key), [mod.key]);
+  const state = useModsStore((store) => store.getModState(mod.key));
   const modinfo = useMemo(() => modinfos.get(mod), [modinfos, mod.url]);
   const modfile = useMemo(
     () => modfiles.get(mod),

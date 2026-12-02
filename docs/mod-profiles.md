@@ -14,6 +14,12 @@ Each configured mods directory contains a `.mod-profiles` folder. Its UTF-8 `pro
 
 A missing selected mod stops activation and identifies the missing entry. The saved selection survives so you can reinstall the mod with its original library ID. When a reinstall creates a new ID, create a replacement profile from the current checkboxes. The original profile remains available until you delete it.
 
+## Editing mod settings while playing
+
+In **Mods → Mod order**, select the mod and choose **Edit settings** in its details. After deployment, the editor shows the settings file in the game folder. If the mod includes several settings files, choose one from the file selector. For imported archives such as `HUDChallenges.ba2`, the editor can also find an existing `HUDChallenges.json` beside the archive.
+
+Save your edit while the game is open. Mods that support live reloading pick up the change on their own schedule. Keep **Mods → Settings → Keep config files** enabled to preserve edited game files across deployments. If another program edits the file while the editor is open, use **Reload from disk** before making a new edit.
+
 ## Backups and recovery
 
 Close Fallout 76 before switching. The app checks the game installation and INI directory, validates deployment paths and profile data, and reads the archive setting from disk. It patches that setting in the custom INI and atomically replaces the file. UTF-8 comments, unrelated values, line endings and a leading byte-order mark are preserved. Ambiguous duplicate archive settings, malformed input and unsupported encodings produce an error. A missing custom INI can be created in a validated configuration directory.

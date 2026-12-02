@@ -2,6 +2,8 @@ mod deployment;
 mod installation;
 mod installation_fixes;
 mod legacy;
+mod live_settings;
+pub use live_settings::*;
 mod management;
 mod metadata;
 mod models;

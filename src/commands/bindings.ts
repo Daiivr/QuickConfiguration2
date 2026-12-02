@@ -13,6 +13,12 @@ async isDebug() : Promise<boolean> {
 async isPrerelease() : Promise<boolean> {
     return await TAURI_INVOKE("is_prerelease");
 },
+async modsListSettings(profile: Profile, key: string) : Promise<ModSettingsFiles> {
+    return await TAURI_INVOKE("mods_list_settings", { profile, key });
+},
+async modsEditSettings(profile: Profile, key: string, file: string, update: ModSettingsEdit | null) : Promise<string> {
+    return await TAURI_INVOKE("mods_edit_settings", { profile, key, file, update });
+},
 async openSpecialPath(specialPath: SpecialPath) : Promise<null> {
     return await TAURI_INVOKE("open_special_path", { specialPath });
 },
@@ -717,6 +723,8 @@ showNexusModsTitle: boolean }
 export type ModProfile = { id: string; name: string; enabled: boolean; selected: { [key in string]: string } }
 export type ModProfileCatalog = { version: number; active: string | null; profiles: ModProfile[] }
 export type ModProfileEdit = { type: "list" } | { type: "restorePrevious" } | { type: "create"; name: string } | { type: "rename"; id: string; name: string } | { type: "duplicate"; id: string; name: string } | { type: "delete"; id: string } | { type: "capture"; id: string }
+export type ModSettingsEdit = { original: string; contents: string }
+export type ModSettingsFiles = { deployed: boolean; files: string[] }
 /**
  * Progress updates emitted while deploying mods to the game folder.
  */
