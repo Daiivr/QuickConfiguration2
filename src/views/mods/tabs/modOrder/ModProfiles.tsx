@@ -30,63 +30,77 @@ const profileBar = css`
   align-items: center;
   gap: 8px 12px;
   padding: 9px 12px;
-  background: linear-gradient(100deg, rgba(var(--bs-primary-rgb), .09), transparent 55%), var(--bs-tertiary-bg);
+  background: var(--bs-tertiary-bg);
   border: 1px solid var(--bs-border-color);
   border-inline-start: 3px solid var(--bs-primary);
-  border-radius: 8px;
+  border-radius: var(--bs-border-radius-sm);
 
   .profile-icon {
-    width: 36px;
-    height: 36px;
     display: grid;
     place-items: center;
-    border-radius: 8px;
-    background: rgba(var(--bs-primary-rgb), .18);
-    color: var(--bs-emphasis-color);
+    width: 36px;
+    height: 36px;
+    background: var(--bs-body-bg);
+    color: var(--bs-primary-text-emphasis);
+    border-bottom: 2px solid var(--bs-primary);
+    border-radius: 2px;
   }
-  .profile-picker { min-width: 0; max-width: min(100%, 20rem); }
+  .profile-picker { min-width: min(9rem, 100%); max-width: min(100%, 20rem); }
   .profile-picker label {
     display: block;
     margin: 0;
-    font-size: .71rem;
-    font-weight: 600;
-    letter-spacing: .045em;
     color: var(--bs-secondary-color);
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
   }
   .profile-picker .dropdown-toggle {
-    display: inline-flex; align-items: center; justify-content: space-between;
-    gap: 1rem; min-width: 7rem; max-width: 100%; padding: .12rem .45rem;
-    margin-inline-start: -.45rem; border: 1px solid transparent;
-    color: var(--bs-emphasis-color); font-size: 1.1rem; font-weight: 650;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: max-content;
+    min-width: min(9rem, 100%);
+    max-width: 100%;
+    padding: 0 .4rem;
+    gap: .8rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-sm);
+    color: var(--bs-emphasis-color);
+    font-size: 1.12rem;
+    font-weight: 650;
   }
-  .profile-picker .dropdown-toggle span {
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
+  #mod-profile-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .profile-picker .dropdown-toggle::after { display: none; }
-  .profile-picker .dropdown-toggle svg { font-size: .65rem; color: var(--bs-secondary-color); }
+  .profile-picker .dropdown-toggle svg { font-size: .65rem; }
   .profile-picker .dropdown-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-  .profile-picker .dropdown-toggle:is(:hover, [aria-expanded="true"]) {
-    border-color: var(--bs-border-color); background: var(--bs-body-bg);
-  }
+  .profile-picker .dropdown-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--bs-primary); }
   .profile-picker .dropdown-toggle:focus-visible,
   .profile-picker .dropdown-item:focus-visible {
-    outline: 2px solid var(--bs-primary); outline-offset: -2px; box-shadow: none;
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
   }
   .profile-picker .dropdown-menu {
-    width: min(17rem, calc(100vw - 2rem)); min-width: 0;
-    max-height: min(22rem, 60vh); overflow-y: auto; padding: .35rem;
-    background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
-    border-radius: .65rem; box-shadow: 0 .5rem 1.4rem rgba(0, 0, 0, .28);
+    width: min(17rem, calc(100vw - 2rem));
+    min-width: 0;
+    max-height: min(22rem, 60vh);
+    overflow-y: auto;
+    padding: .25rem 0;
   }
   .profile-picker .dropdown-item {
-    display: grid; grid-template-columns: minmax(0, 1fr) 1rem;
-    align-items: center; gap: .75rem; padding: .55rem .7rem;
-    white-space: normal; overflow-wrap: anywhere; border-radius: .4rem;
-    color: var(--bs-body-color);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .85rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-  .profile-picker .dropdown-item + .dropdown-item { margin-top: .15rem; }
-  .profile-picker .dropdown-item[aria-checked="true"] { background: rgba(var(--bs-primary-rgb), .14); }
-  .profile-picker .dropdown-item:hover { background: var(--bs-tertiary-bg); }
+  .profile-picker .dropdown-item[aria-checked="true"] {
+    color: var(--bs-emphasis-color);
+    background: var(--bs-tertiary-bg);
+    box-shadow: inset 3px 0 var(--bs-primary);
+  }
   .profile-picker .dropdown-item strong { display: block; line-height: 1.3; }
   .profile-picker .dropdown-item small { color: var(--bs-secondary-color); }
   .profile-picker .dropdown-item svg { color: var(--bs-primary-text-emphasis); }
@@ -96,17 +110,16 @@ const profileBar = css`
     gap: 5px;
     padding: 2px 8px;
     border: 1px solid var(--bs-border-color);
-    border-radius: 100px;
+    border-radius: var(--bs-border-radius-sm);
     font-size: .75rem;
+    font-weight: 600;
     overflow-wrap: anywhere;
-    color: var(--bs-secondary-color);
   }
-  .profile-status svg { color: var(--bs-success-text-emphasis); }
+  .profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
   .profile-actions .btn-outline-secondary {
     --bs-btn-color: var(--bs-body-color);
     --bs-btn-border-color: var(--bs-secondary-color);
   }
-  .profile-actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
 `;
 
 type NameAction = "create" | "rename" | "duplicate";
@@ -265,6 +278,7 @@ export default function ModProfiles({
           >
             <Dropdown.Toggle
               id="mod-profile-selector"
+              title={chosen?.name}
               variant="link"
               className="text-decoration-none"
               aria-haspopup="menu"
@@ -310,7 +324,10 @@ export default function ModProfiles({
             </Dropdown.Menu>
           </Dropdown>
         </div>
-        <span className="profile-status" role="status">
+        <span
+          className={`profile-status ${active && !changed ? "text-success-emphasis bg-success-subtle border-success-subtle" : "text-body-secondary"}`}
+          role="status"
+        >
           <FontAwesomeIcon icon={active && !changed ? faCheck : faLayerGroup} />
           {active
             ? chosen?.id === active.id
