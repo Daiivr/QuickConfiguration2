@@ -16,6 +16,7 @@ import { css } from "@emotion/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faLayerGroup,
+  faChevronDown,
   faSliders,
   faCheck,
 } from "@fortawesome/free-solid-svg-icons";
@@ -52,21 +53,43 @@ const profileBar = css`
     letter-spacing: .045em;
     color: var(--bs-secondary-color);
   }
-  .profile-picker select {
-    width: auto;
-    max-width: 100%;
-    padding: 0 1.5rem 0 0;
-    background-color: transparent;
-    background-position: right .15rem center;
-    border: 0;
-    border-radius: 3px;
-    color: var(--bs-emphasis-color);
-    font-weight: 650;
-    font-size: 1.12rem;
-    text-overflow: ellipsis;
-    cursor: pointer;
+  .profile-picker .dropdown-toggle {
+    display: inline-flex; align-items: center; justify-content: space-between;
+    gap: 1rem; min-width: 7rem; max-width: 100%; padding: .12rem .45rem;
+    margin-inline-start: -.45rem; border: 1px solid transparent;
+    color: var(--bs-emphasis-color); font-size: 1.1rem; font-weight: 650;
   }
-  .profile-picker option { background: var(--bs-body-bg); }
+  .profile-picker .dropdown-toggle span {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .profile-picker .dropdown-toggle::after { display: none; }
+  .profile-picker .dropdown-toggle svg { font-size: .65rem; color: var(--bs-secondary-color); }
+  .profile-picker .dropdown-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .profile-picker .dropdown-toggle:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--bs-border-color); background: var(--bs-body-bg);
+  }
+  .profile-picker .dropdown-toggle:focus-visible,
+  .profile-picker .dropdown-item:focus-visible {
+    outline: 2px solid var(--bs-primary); outline-offset: -2px; box-shadow: none;
+  }
+  .profile-picker .dropdown-menu {
+    width: min(17rem, calc(100vw - 2rem)); min-width: 0;
+    max-height: min(22rem, 60vh); overflow-y: auto; padding: .35rem;
+    background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
+    border-radius: .65rem; box-shadow: 0 .5rem 1.4rem rgba(0, 0, 0, .28);
+  }
+  .profile-picker .dropdown-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) 1rem;
+    align-items: center; gap: .75rem; padding: .55rem .7rem;
+    white-space: normal; overflow-wrap: anywhere; border-radius: .4rem;
+    color: var(--bs-body-color);
+  }
+  .profile-picker .dropdown-item + .dropdown-item { margin-top: .15rem; }
+  .profile-picker .dropdown-item[aria-checked="true"] { background: rgba(var(--bs-primary-rgb), .14); }
+  .profile-picker .dropdown-item:hover { background: var(--bs-tertiary-bg); }
+  .profile-picker .dropdown-item strong { display: block; line-height: 1.3; }
+  .profile-picker .dropdown-item small { color: var(--bs-secondary-color); }
+  .profile-picker .dropdown-item svg { color: var(--bs-primary-text-emphasis); }
   .profile-status {
     display: inline-flex;
     align-items: center;
@@ -231,30 +254,61 @@ export default function ModProfiles({
           <FontAwesomeIcon icon={faLayerGroup} />
         </span>
         <div className="profile-picker">
-          <Form.Label htmlFor="mod-profile-selector">
+          <Form.Label id="mod-profile-label" htmlFor="mod-profile-selector">
             {t("modProfiles.title")}
           </Form.Label>
-          <Form.Select
-            id="mod-profile-selector"
-            value={selected}
-            disabled={busy || !catalog?.profiles.length}
-            onChange={(e) => select(e.target.value)}
+          <Dropdown
+            onSelect={(id) => {
+              if (id !== null) select(id);
+            }}
+            focusFirstItemOnShow="keyboard"
           >
-            {!catalog?.profiles.length && (
-              <option value="">
-                {t(
-                  catalog === undefined
-                    ? "common.loading"
-                    : "modProfiles.empty",
-                )}
-              </option>
-            )}
-            {catalog?.profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Form.Select>
+            <Dropdown.Toggle
+              id="mod-profile-selector"
+              variant="link"
+              className="text-decoration-none"
+              aria-haspopup="menu"
+              aria-labelledby="mod-profile-label mod-profile-value"
+              disabled={busy || !catalog?.profiles.length}
+            >
+              <span id="mod-profile-value">
+                {chosen?.name ??
+                  t(
+                    catalog === undefined
+                      ? "common.loading"
+                      : "modProfiles.empty",
+                  )}
+              </span>
+              <FontAwesomeIcon icon={faChevronDown} />
+            </Dropdown.Toggle>
+            <Dropdown.Menu role="menu" aria-labelledby="mod-profile-label">
+              {catalog?.profiles.map((profile) => (
+                <Dropdown.Item
+                  key={profile.id}
+                  as="button"
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={profile.id === selected}
+                  eventKey={profile.id}
+                >
+                  <span>
+                    <strong>{profile.name}</strong>
+                    <small>
+                      {t("modProfiles.members", {
+                        count: Object.keys(profile.selected).length,
+                      })}
+                      {profile.id === catalog.active && (
+                        <> · {t("modProfiles.activeLabel")}</>
+                      )}
+                    </small>
+                  </span>
+                  {profile.id === selected && (
+                    <FontAwesomeIcon icon={faCheck} />
+                  )}
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+          </Dropdown>
         </div>
         <span className="profile-status" role="status">
           <FontAwesomeIcon icon={active && !changed ? faCheck : faLayerGroup} />

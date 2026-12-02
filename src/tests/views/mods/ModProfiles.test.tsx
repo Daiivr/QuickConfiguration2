@@ -116,7 +116,14 @@ it("updates the active label and both live stores only after deployment succeeds
     .mockResolvedValueOnce([{ ...catalog, active: "b" }, managed, ["v.ba2"]]);
   render(<ModOrderTab />);
   await screen.findByText("Alpha");
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "b" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: /modProfiles.title Gameplay/ }),
+  );
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /Graphics/ }));
+  expect(
+    screen.getByRole("button", { name: /modProfiles.title Graphics/ }),
+  ).toHaveAttribute("aria-expanded", "false");
+  expect(commands.activateModProfile).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("modProfiles.activate"));
   await screen.findByText("Missing mod");
   expect(screen.getByRole("status")).toHaveTextContent("Gameplay");
@@ -134,6 +141,30 @@ it("updates the active label and both live stores only after deployment succeeds
   ]);
 });
 
+it("lets the keyboard explore profiles and dismiss the menu without switching", async () => {
+  render(<ModOrderTab />);
+  const picker = await screen.findByRole("button", {
+    name: /modProfiles.title Gameplay/,
+  });
+  picker.focus();
+  fireEvent.keyDown(picker, { key: "ArrowDown" });
+  const current = await screen.findByRole("menuitemradio", {
+    name: /Gameplay/,
+    checked: true,
+  });
+  await waitFor(() => expect(current).toHaveFocus());
+  fireEvent.keyDown(current, { key: "ArrowDown" });
+  const next = screen.getByRole("menuitemradio", {
+    name: /Graphics/,
+    checked: false,
+  });
+  expect(next).toHaveFocus();
+  fireEvent.keyDown(next, { key: "Escape" });
+  await waitFor(() => expect(picker).toHaveAttribute("aria-expanded", "false"));
+  expect(picker).toHaveFocus();
+  expect(commands.activateModProfile).not.toHaveBeenCalled();
+});
+
 it("cancelling deletion keeps the selected profile", async () => {
   vi.mocked(confirmModal).mockResolvedValue(false);
   render(<ModOrderTab />);
@@ -142,7 +173,9 @@ it("cancelling deletion keeps the selected profile", async () => {
   fireEvent.click(await screen.findByText("modProfiles.delete"));
   await waitFor(() => expect(confirmModal).toHaveBeenCalledTimes(1));
   expect(commands.editModProfiles).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("combobox")).toHaveValue("a");
+  expect(
+    screen.getByRole("button", { name: /modProfiles.title Gameplay/ }),
+  ).toBeEnabled();
 });
 
 it("defaults to saved members, scopes bulk changes and can browse the full library", async () => {
