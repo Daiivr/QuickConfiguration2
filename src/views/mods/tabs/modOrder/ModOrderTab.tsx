@@ -34,7 +34,9 @@ function ModOrderContent() {
   const mods = useModsStore((store) => store.mods);
   const profileMods = useMemo(
     () =>
-      active ? mods.filter((m) => Object.hasOwn(active.selected, m.key)) : mods,
+      active
+        ? mods.filter((m) => m.enabled && Object.hasOwn(active.selected, m.key))
+        : mods,
     [active, mods],
   );
   const shown = active && !showLibrary ? profileMods : mods;

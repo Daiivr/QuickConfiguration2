@@ -10,7 +10,14 @@ import { updateModsStore } from "@/stores/mods";
 import { useResourceListStore } from "@/stores/resourceList";
 import ModOrderTab from "@/views/mods/tabs/modOrder/ModOrderTab";
 import { mergeModOrder } from "@/views/mods/tabs/modOrder/mergeModOrder";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { create } from "zustand";
 import { vi } from "vitest";
 
 const game: Profile = {
@@ -44,6 +51,16 @@ const stubStore = {
   setMods,
   isDeploymentNecessary: () => false,
 };
+const useTestMods = create(() => ({
+  ...stubStore,
+  enableMod: (key: string) => setEnabled(key, true),
+  disableMod: (key: string) => setEnabled(key, false),
+}));
+function setEnabled(key: string, enabled: boolean) {
+  useTestMods.setState(({ mods }) => ({
+    mods: mods.map((mod) => (mod.key === key ? { ...mod, enabled } : mod)),
+  }));
+}
 const catalog: ModProfileCatalog = {
   version: 1,
   active: "a",
@@ -75,7 +92,7 @@ vi.mock("@tauri-apps/api/path", () => ({
 }));
 vi.mock("@/stores/mods", () => ({
   useModsStore: (selector: (data: typeof stubStore) => unknown) =>
-    selector(stubStore),
+    useTestMods(selector),
   updateModsStore: vi.fn(),
   modsStoreSync: { flushSave: vi.fn(), getSaveState: () => ({ error: null }) },
 }));
@@ -121,11 +138,20 @@ vi.mock("@/hooks/nexusmods/useModinfos", () => ({
 vi.mock("@/hooks/useDragAndDrop", () => ({ useDragAndDrop: vi.fn() }));
 beforeEach(() => {
   vi.clearAllMocks();
+  useTestMods.setState({ mods: library });
+  vi.mocked(updateModsStore).mockImplementation((update) => {
+    if (update.type === "updated-all")
+      useTestMods.setState({ mods: update.message.mods });
+  });
   vi.mocked(commands.editModProfiles).mockResolvedValue(catalog);
 });
 
 it("updates the active label and both live stores only after deployment succeeds", async () => {
-  const managed = { enabled: true, mods: [], state: [] };
+  const managed = {
+    enabled: true,
+    mods: library.map((mod) => ({ ...mod, enabled: mod.key === "Bravo" })),
+    state: [],
+  };
   vi.mocked(commands.activateModProfile)
     .mockRejectedValueOnce(new Error("Missing mod"))
     .mockResolvedValueOnce([{ ...catalog, active: "b" }, managed, ["v.ba2"]]);
@@ -220,6 +246,24 @@ it("keeps hidden mods in their load-order positions when visible rows move", () 
   const [a, b, c] = library;
   expect(mergeModOrder(library, [a, c], [c, a])).toEqual([c, b, a]);
   expect(mergeModOrder(library, [a, c], [a, a])).toBe(library);
+});
+
+it("hides an unchecked profile member immediately and restores it when re-enabled in All mods", async () => {
+  render(<ModOrderTab />);
+  await screen.findByRole("button", { name: /modProfiles.profileMods/ });
+  const rowCheckbox = () =>
+    within(screen.getByRole("row", { name: /Alpha/ })).getByRole("checkbox");
+  fireEvent.click(rowCheckbox());
+  expect(screen.queryByText("Alpha")).toBeNull();
+  expect(screen.getByText("Charlie")).toBeVisible();
+  expect(screen.queryByText("Bravo")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /modProfiles.allMods/ }));
+  expect(rowCheckbox()).not.toBeChecked();
+  fireEvent.click(rowCheckbox());
+  fireEvent.click(
+    screen.getByRole("button", { name: /modProfiles.profileMods/ }),
+  );
+  expect(rowCheckbox()).toBeChecked();
 });
 
 it("updates the chosen library row from a local file and leaves it alone on cancellation", async () => {
