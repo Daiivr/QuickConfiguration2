@@ -18,6 +18,7 @@ import {
 import { css } from "@emotion/react";
 import {
   faCloudArrowDown,
+  faArrowsRotate,
   faGripVertical,
   faQuestionCircle,
   faSearch,
@@ -78,6 +79,7 @@ const ModTableRow = memo(function ModTableRow(props: {
   onSelect: (modKey: string) => void;
   onDelete: (modKey: string) => void;
   onUpdate: (modKey: string) => void;
+  onUpdateFromFile: (mod: ManagedMod) => void;
   onFocusRow: (modKey: string) => void;
 }) {
   const { t } = useTranslation();
@@ -279,6 +281,17 @@ const ModTableRow = memo(function ModTableRow(props: {
       </td>
       <td className="center">
         <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => props.onUpdateFromFile(props.mod)}
+            title={t("mods.modOrderTab.localUpdate.title", {
+              mod: props.mod.title,
+            })}
+          >
+            <FontAwesomeIcon icon={faArrowsRotate} />
+            &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
+          </Button>
           {isOutdated && (
             <Button
               variant="outline-primary"
@@ -286,7 +299,7 @@ const ModTableRow = memo(function ModTableRow(props: {
               onClick={() => props.onUpdate(props.mod.key)}
             >
               <FontAwesomeIcon icon={faCloudArrowDown} />
-              &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
+              &nbsp;{t("mods.modOrderTab.detailsPane.nexusmodsGroup")}
             </Button>
           )}
           <Button
@@ -304,6 +317,7 @@ const ModTableRow = memo(function ModTableRow(props: {
 });
 
 export default function ModTable({
+  onUpdateFromFile,
   mods,
   loading,
   profileName,
@@ -312,6 +326,7 @@ export default function ModTable({
   showLibrary,
   setShowLibrary,
 }: {
+  onUpdateFromFile: (mod: ManagedMod) => void;
   mods: ManagedMod[];
   loading: boolean;
   profileName: string | undefined;
@@ -664,6 +679,7 @@ export default function ModTable({
               onSelect={handleSelectMod}
               onDelete={handleDeleteMod}
               onUpdate={handleUpdateMod}
+              onUpdateFromFile={onUpdateFromFile}
               onFocusRow={handleFocusRow}
             />
           ))}

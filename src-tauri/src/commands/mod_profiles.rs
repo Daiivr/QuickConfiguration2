@@ -59,6 +59,37 @@ pub async fn activate_mod_profile(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn update_mod_from_file(
+    profile: Profile,
+    key: String,
+    file_path: String,
+    version: Option<String>,
+    settings: ModManagerSettings,
+    bypass_readonly: bool,
+    state: State<'_, IniFiles>,
+) -> CommandResult<(ModProfileCatalog, ManagedMods, ResourceList)> {
+    let custom = state.custom.clone();
+    spawn_blocking(move || {
+        exclusive(|| {
+            profiles::guard_game(&profile)?;
+            let mut cache = custom.lock().ok().context("Custom INI cache unavailable")?;
+            let (catalog, managed, resources, ini) = profiles::update_from_file(
+                &Roots::new(&profile)?,
+                &key,
+                std::path::Path::new(&file_path),
+                version,
+                &settings,
+                bypass_readonly,
+            )?;
+            *cache = ini;
+            Ok((catalog, managed, resources))
+        })
+    })
+    .await?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn save_mod_resource_list(
     profile: Profile,
     key: String,

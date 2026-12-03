@@ -16,6 +16,7 @@ use super::{
 
 #[derive(Clone, Serialize, Deserialize, Ord, PartialOrd, Eq, PartialEq)]
 pub enum Target {
+    ModFile(PathBuf, PathBuf),
     Game(PathBuf),
     CustomIni,
     Mods,
@@ -28,6 +29,18 @@ pub enum Target {
 impl Target {
     pub fn resolve(&self, roots: &Roots) -> Result<PathBuf> {
         Ok(match self {
+            Self::ModFile(folder, file) => {
+                let folder = relative(folder)?;
+                ensure!(
+                    folder.components().count() == 1
+                        && !folder.as_os_str().eq_ignore_ascii_case(".mod-profiles")
+                        && !folder.as_os_str().eq_ignore_ascii_case("_tmp"),
+                    "Invalid mod library folder"
+                );
+                let file = relative(file)?;
+                ensure!(!file.as_os_str().is_empty(), "Invalid mod filename");
+                checked(&roots.mods, &folder.join(file), false)?
+            }
             Self::Game(rel) => {
                 let path = checked(&roots.game, rel, true)?;
                 ensure!(

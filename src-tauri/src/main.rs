@@ -88,6 +88,7 @@ fn main() {
             commands::mods::mods_deploy,
             commands::mod_profiles::edit_mod_profiles,
             commands::mod_profiles::activate_mod_profile,
+            commands::mod_profiles::update_mod_from_file,
             commands::mod_profiles::recover_mod_profile,
             commands::mod_profiles::save_mod_resource_list,
             commands::mods::mods_rename_mod_folder,

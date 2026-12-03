@@ -283,6 +283,9 @@ async editModProfiles(profile: Profile, change: ModProfileEdit) : Promise<ModPro
 async activateModProfile(profile: Profile, id: string, settings: ModManagerSettings, bypassReadonly: boolean) : Promise<[ModProfileCatalog, ManagedMods, ResourceList]> {
     return await TAURI_INVOKE("activate_mod_profile", { profile, id, settings, bypassReadonly });
 },
+async updateModFromFile(profile: Profile, key: string, filePath: string, version: string | null, settings: ModManagerSettings, bypassReadonly: boolean) : Promise<[ModProfileCatalog, ManagedMods, ResourceList]> {
+    return await TAURI_INVOKE("update_mod_from_file", { profile, key, filePath, version, settings, bypassReadonly });
+},
 async recoverModProfile(profile: Profile) : Promise<boolean> {
     return await TAURI_INVOKE("recover_mod_profile", { profile });
 },

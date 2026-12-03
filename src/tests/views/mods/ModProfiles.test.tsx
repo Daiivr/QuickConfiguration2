@@ -4,7 +4,8 @@ import {
   ModProfileCatalog,
   Profile,
 } from "@/commands/bindings";
-import { confirmModal } from "@/hooks/useModal";
+import { confirmModal, openModal } from "@/hooks/useModal";
+import { open } from "@tauri-apps/plugin-dialog";
 import { updateModsStore } from "@/stores/mods";
 import { useResourceListStore } from "@/stores/resourceList";
 import ModOrderTab from "@/views/mods/tabs/modOrder/ModOrderTab";
@@ -57,9 +58,21 @@ const catalog: ModProfileCatalog = {
   ],
 };
 vi.mock("@/commands/bindings", () => ({
-  commands: { editModProfiles: vi.fn(), activateModProfile: vi.fn() },
+  commands: {
+    editModProfiles: vi.fn(),
+    activateModProfile: vi.fn(),
+    updateModFromFile: vi.fn(),
+  },
 }));
-vi.mock("@/stores/profiles", () => ({ useProfilesStore: () => game }));
+vi.mock("@/stores/profiles", () => ({
+  useProfilesStore: Object.assign(() => game, {
+    getState: () => ({ getSelectedProfile: () => game }),
+  }),
+}));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+vi.mock("@tauri-apps/api/path", () => ({
+  basename: async (path: string) => path.split("/").at(-1),
+}));
 vi.mock("@/stores/mods", () => ({
   useModsStore: (selector: (data: typeof stubStore) => unknown) =>
     selector(stubStore),
@@ -84,6 +97,8 @@ vi.mock("@/stores/resourceList", () => {
 });
 vi.mock("@/hooks/useModal", () => ({
   confirmModal: vi.fn(),
+  openModal: vi.fn(),
+  errorModal: vi.fn(),
   loadingModal: () => ({ open: vi.fn(), close: vi.fn() }),
 }));
 vi.mock("react-i18next", () => ({
@@ -205,4 +220,42 @@ it("keeps hidden mods in their load-order positions when visible rows move", () 
   const [a, b, c] = library;
   expect(mergeModOrder(library, [a, c], [c, a])).toEqual([c, b, a]);
   expect(mergeModOrder(library, [a, c], [a, a])).toBe(library);
+});
+
+it("updates the chosen library row from a local file and leaves it alone on cancellation", async () => {
+  const file = "Downloads/Bravo 2.0.zip";
+  vi.mocked(open).mockResolvedValue(file);
+  vi.mocked(openModal)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce("2.0");
+  const managed = { enabled: true, mods: library, state: [] };
+  vi.mocked(commands.updateModFromFile).mockResolvedValue([
+    catalog,
+    managed,
+    ["Bravo.ba2"],
+  ]);
+  render(<ModOrderTab />);
+  await screen.findByText("Alpha");
+  fireEvent.click(screen.getByRole("button", { name: /modProfiles.allMods/ }));
+  const button = screen.getAllByRole("button", {
+    name: "mods.modOrderTab.table.rows.updateButton",
+  })[1];
+  fireEvent.click(button);
+  await waitFor(() => expect(openModal).toHaveBeenCalledTimes(1));
+  expect(commands.updateModFromFile).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(commands.updateModFromFile).toHaveBeenCalledWith(
+      game,
+      "Bravo",
+      file,
+      "2.0",
+      {},
+      true,
+    ),
+  );
+  expect(updateModsStore).toHaveBeenCalledWith({
+    type: "updated-all",
+    message: managed,
+  });
 });

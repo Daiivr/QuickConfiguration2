@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import useModOrderModals from "./modals/useModOrderModals";
 import ModDetails from "./ModDetails";
 import ModProfiles from "./ModProfiles";
+import { useUpdateFromFile } from "./modals/UpdateFromFile";
 import ModTable from "./ModTable";
 import StatusRow from "./StatusRow";
 import ToolRow from "./ToolRow";
@@ -43,6 +44,7 @@ function ModOrderContent() {
   const [showDetails, setShowDetails] = useAtom(showDetailsAtom);
 
   useModOrderModals();
+  const updateFromFile = useUpdateFromFile(setCatalog);
 
   return (
     <>
@@ -54,6 +56,7 @@ function ModOrderContent() {
       <ToolRow />
       <FlexRow grow css={css`min-height: 0;`}>
         <ModTable
+          onUpdateFromFile={updateFromFile}
           mods={shown}
           loading={catalog === undefined}
           profileName={active?.name}

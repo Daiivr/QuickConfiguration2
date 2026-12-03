@@ -3,6 +3,8 @@ pub(super) mod files;
 mod ini;
 mod journal;
 mod process;
+mod update;
+pub use update::update_from_file;
 #[cfg(test)]
 mod tests;
 
@@ -154,6 +156,17 @@ fn inventory(
     targets: &mut BTreeSet<Target>,
     depth: u32,
 ) -> Result<()> {
+    visit_files(source, destination, depth, &mut |path| {
+        add_game_file(targets, path)
+    })
+}
+
+fn visit_files(
+    source: &Path,
+    destination: &Path,
+    depth: u32,
+    visit: &mut impl FnMut(PathBuf) -> Result<()>,
+) -> Result<()> {
     ensure!(depth <= 50, "Mod folder exceeds the deployment depth limit");
     for entry in fs::read_dir(source)? {
         let entry = entry?;
@@ -172,10 +185,10 @@ fn inventory(
         );
         let target = destination.join(rel);
         if m.is_dir() {
-            inventory(&entry.path(), &target, targets, depth + 1)?;
+            visit_files(&entry.path(), &target, depth + 1, visit)?;
         } else {
             ensure!(m.is_file(), "Unsupported mod file");
-            add_game_file(targets, target)?;
+            visit(target)?;
         }
     }
     Ok(())
@@ -274,6 +287,35 @@ pub fn activate(
     let mut catalog = edit(roots, catalog::ModProfileEdit::List)?;
     let profile = catalog.get(id)?;
     let mut managed = mods::load_mods(&roots.mods)?.unwrap_or_default();
+    let missing: Vec<String> = profile
+        .selected
+        .iter()
+        .filter(|(key, _)| managed.get_mod(key).is_none())
+        .map(|(key, title)| format!("{title} ({key})"))
+        .collect();
+    ensure!(
+        missing.is_empty(),
+        "Missing mods: {}. Reinstall them or choose another profile.",
+        missing.join(", ")
+    );
+    for item in &mut managed.mods {
+        item.enabled = profile.selected.contains_key(&item.key);
+    }
+    managed.enabled = profile.enabled;
+    catalog.active = Some(id.to_owned());
+    deploy_transaction(roots, catalog, managed, settings, bypass_readonly, None)
+}
+
+type Deployment = (ModProfileCatalog, ManagedMods, ResourceList, ::ini::Ini);
+
+fn deploy_transaction(
+    roots: &Roots,
+    catalog: ModProfileCatalog,
+    mut managed: ManagedMods,
+    settings: &ModManagerSettings,
+    bypass_readonly: bool,
+    replacement: Option<&update::Replacement>,
+) -> Result<Deployment> {
     let mut targets = BTreeSet::from([
         Target::Mods,
         Target::Resources,
@@ -285,18 +327,12 @@ pub fn activate(
         targets.insert(Target::Legacy);
     }
     let mut seen = HashSet::new();
-    let mut missing: Vec<String> = profile
-        .selected
-        .iter()
-        .filter(|(k, _)| managed.get_mod(k).is_none())
-        .map(|(k, v)| format!("{v} ({k})"))
-        .collect();
-    for m in &mut managed.mods {
+    let mut missing = Vec::new();
+    for m in &managed.mods {
         ensure!(
             !m.key.is_empty() && seen.insert(&m.key),
             "Duplicate or empty mod key"
         );
-        m.enabled = profile.selected.contains_key(&m.key);
         if !m.enabled {
             continue;
         }
@@ -311,7 +347,7 @@ pub fn activate(
             missing.push(m.title.clone());
             continue;
         }
-        if profile.enabled {
+        if managed.enabled {
             let dest = relative(Path::new(&m.options.root_folder))?;
             ensure!(
                 dest == Path::new(&m.options.root_folder)
@@ -326,7 +362,9 @@ pub fn activate(
         "Missing mods: {}. Reinstall them or choose another profile.",
         missing.join(", ")
     );
-    managed.enabled = profile.enabled;
+    if let Some(update) = replacement {
+        update.add_targets(&mut targets)?;
+    }
     for state in &managed.state {
         let root = relative(Path::new(&state.root_folder))?;
         ensure!(
@@ -358,7 +396,9 @@ pub fn activate(
             None
         })
         .collect();
-    collect_library_archives(roots, &managed, &mut outgoing)?;
+    if replacement.is_none() {
+        collect_library_archives(roots, &managed, &mut outgoing)?;
+    }
     resources
         .resources
         .retain(|name| !outgoing.contains(&name.to_lowercase()));
@@ -366,6 +406,9 @@ pub fn activate(
     let mut updated_ini = ::ini::Ini::new();
     let mut ini_written = false;
     let mut apply = || -> Result<()> {
+        if let Some(update) = replacement {
+            update.install(roots)?;
+        }
         deploy_mods(
             &mut managed,
             &mut resources,
@@ -404,18 +447,27 @@ pub fn activate(
                 crate::utils::serde_xml::xml_to_string_pretty(&xml)?.as_bytes(),
             )?;
         }
-        catalog.active = Some(id.to_owned());
-        catalog.save(&roots.library()?)?;
-        Journal::finish(roots, &dir, "latest-switch")
+        if catalog.active.is_some() {
+            catalog.save(&roots.library()?)?;
+        }
+        Journal::finish(
+            roots,
+            &dir,
+            if replacement.is_some() {
+                "latest-update"
+            } else {
+                "latest-switch"
+            },
+        )
     };
     if let Err(e) = apply() {
         if let Err(restore) = Journal::rollback(roots, ini_written) {
             bail!(
-                "Profile switch failed: {e:#}. Recovery needs attention: {restore:#}. Backup: {}",
+                "Mod deployment failed: {e:#}. Recovery needs attention: {restore:#}. Backup: {}",
                 dir.display()
             );
         }
-        bail!("Profile switch failed; previous configuration restored: {e:#}");
+        bail!("Mod deployment failed; previous configuration restored: {e:#}");
     }
     Ok((catalog, managed, resources, updated_ini))
 }

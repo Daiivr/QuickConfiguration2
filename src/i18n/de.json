@@ -605,6 +605,15 @@
       "unsetIniPathOrIniPrefix": "Inipfad oder Inipräfix nicht gesetzt."
     },
     "modOrderTab": {
+      "localUpdate": {
+        "title": "{{mod}} aus Datei aktualisieren",
+        "description": "Die neue Version wird in deiner aktiven Konfiguration aktiviert und angewendet. Andere Profile, die diese Mod verwenden, nutzen ebenfalls die neuen Dateien.",
+        "version": "Neue Version (optional)",
+        "apply": "Aktualisieren und aktivieren",
+        "progress": "{{mod}} wird aktualisiert…",
+        "done": "Mod aktualisiert und aktiviert",
+        "gameChanged": "Das ausgewählte Spiel hat sich geändert. Wähle die Mod im aktuellen Spiel und versuche es erneut."
+      },
       "title": "Modreihenfolge",
       "toolbar": {
         "installMod": "Mod hinzufügen",

@@ -225,6 +225,140 @@ fn ini_missing_or_malformed_and_duplicate_settings() -> Result<()> {
 }
 
 #[test]
+fn local_update_replaces_files_reactivates_and_preserves_profile_identity() -> Result<()> {
+    let f = fixture()?;
+    activate(&f.roots, &f.a, &Default::default(), false)?;
+    let folder = f.roots.mods.join("second/Data");
+    fs::write(folder.join("options.json"), "my settings")?;
+    let package = f._temp.path().join("replacement.ba2");
+    fs::write(&package, "new archive")?;
+    let settings = ModManagerSettings {
+        keep_config_files: true,
+        ..Default::default()
+    };
+    let (catalog, managed, resources, _) = update_from_file(
+        &f.roots,
+        "second",
+        &package,
+        Some("2.0".into()),
+        &settings,
+        false,
+    )?;
+    assert_eq!(
+        managed
+            .mods
+            .iter()
+            .map(|m| m.key.as_str())
+            .collect::<Vec<_>>(),
+        ["first", "second", "third"]
+    );
+    let updated = &managed.mods[1];
+    assert!(updated.enabled);
+    assert_eq!(updated.notes, "personal note");
+    assert_eq!(updated.version, "2.0");
+    assert_eq!(catalog.get(&f.a)?.selected.len(), 2);
+    assert_eq!(catalog.get(&f.b)?.selected.len(), 1);
+    assert!(!catalog.get(&f.c)?.selected.contains_key("second"));
+    assert!(resources.resources.contains(&"replacement.ba2".into()));
+    assert!(!folder.join("second.ba2").exists());
+    assert_eq!(
+        fs::read_to_string(f.roots.game.join("Data/options.json"))?,
+        "my settings"
+    );
+    assert_eq!(
+        fs::read_to_string(f.roots.game.join("Data/replacement.ba2"))?,
+        "new archive"
+    );
+    fs::write(&package, "next archive")?;
+    update_from_file(&f.roots, "second", &package, None, &settings, false)?;
+    assert_eq!(
+        fs::read_to_string(f.roots.game.join("Data/replacement.ba2"))?,
+        "next archive"
+    );
+    activate(&f.roots, &f.c, &settings, false)?;
+    activate(&f.roots, &f.b, &settings, false)?;
+    assert_eq!(
+        fs::read_to_string(f.roots.game.join("Data/replacement.ba2"))?,
+        "next archive"
+    );
+    Ok(())
+}
+
+#[test]
+fn wrapped_zip_update_preserves_live_settings_without_a_named_profile() -> Result<()> {
+    let f = fixture()?;
+    let (_, mut mods, _, _) = activate(&f.roots, &f.a, &Default::default(), false)?;
+    edit(&f.roots, Delete { id: f.a.clone() })?;
+    let item = &mut mods.mods[0];
+    item.options.root_folder = "Data".into();
+    let folder = f.roots.mods.join("first");
+    fs::rename(folder.join("Data/first.ba2"), folder.join("first.ba2"))?;
+    fs::write(folder.join("Options.json"), "library settings")?;
+    mods::save_mods(&f.roots.mods, &mods)?;
+    let data = f.roots.game.join("Data");
+    fs::write(data.join("Options.json"), "custom live settings")?;
+    let settings = ModManagerSettings {
+        keep_config_files: true,
+        ..Default::default()
+    };
+    let (catalog, _, list, _) = update_from_file(
+        &f.roots,
+        "first",
+        Path::new("tests/fixtures/wrapped-mod-settings.zip"),
+        None,
+        &settings,
+        false,
+    )?;
+    assert!(catalog.active.is_none());
+    assert!(list.resources.contains(&"Renamed.ba2".into()));
+    assert!(!list.resources.contains(&"first.ba2".into()));
+    assert!(!data.join("first.ba2").exists());
+    assert!(data.join("Renamed.ba2").is_file());
+    assert!(!folder.join("Data/Renamed.ba2").exists());
+    assert_eq!(
+        fs::read_to_string(data.join("Options.json"))?,
+        "custom live settings"
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("Options.json"))?,
+        "library settings"
+    );
+    Ok(())
+}
+
+#[test]
+fn failed_local_update_restores_library_deployment_and_profiles() -> Result<()> {
+    let f = fixture()?;
+    activate(&f.roots, &f.a, &Default::default(), false)?;
+    let ini = f.roots.ini.join("Fallout76Custom.ini");
+    let metadata = f.roots.mods.join("mods.json");
+    let catalog = f.roots.library()?.join("profiles.json");
+    let before = [fs::read(&ini)?, fs::read(&metadata)?, fs::read(&catalog)?];
+    let invalid = f._temp.path().join("bad,archive.ba2");
+    fs::write(&invalid, "bad archive name")?;
+    assert!(
+        update_from_file(
+            &f.roots,
+            "first",
+            &invalid,
+            None,
+            &Default::default(),
+            false
+        )
+        .is_err()
+    );
+    assert_eq!(
+        [fs::read(ini)?, fs::read(metadata)?, fs::read(catalog)?],
+        before
+    );
+    for dir in [f.roots.mods.join("first/Data"), f.roots.game.join("Data")] {
+        assert_eq!(fs::read_to_string(dir.join("first.ba2"))?, "first");
+        assert!(!dir.join("bad,archive.ba2").exists());
+    }
+    Ok(())
+}
+
+#[test]
 fn failed_deployment_restores_bytes_metadata_and_active_marker() -> Result<()> {
     let f = fixture()?;
     activate(&f.roots, &f.a, &Default::default(), false)?;

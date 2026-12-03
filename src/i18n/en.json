@@ -605,6 +605,15 @@
       "unsetIniPathOrIniPrefix": "Ini path or ini prefix not set."
     },
     "modOrderTab": {
+      "localUpdate": {
+        "title": "Update {{mod}} from file",
+        "description": "The replacement will be enabled and deployed in your active setup. Other profiles that use this mod will also use the new files.",
+        "version": "New version (optional)",
+        "apply": "Update and activate",
+        "progress": "Updating {{mod}}…",
+        "done": "Mod updated and activated",
+        "gameChanged": "The selected game changed. Select the mod in the current game and try again."
+      },
       "title": "Mod order",
       "toolbar": {
         "installMod": "Install mod",

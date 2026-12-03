@@ -531,7 +531,7 @@ pub fn remove_mods<P: AsRef<Path>>(
             }
 
             // Delete file, if existing:
-            if file_path.exists() && !keep_file {
+            if !keep_file && fs::symlink_metadata(&file_path).is_ok() {
                 fs::remove_file(&file_path)?;
             } else {
                 skipped_files += 1;
